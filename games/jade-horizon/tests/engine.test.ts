@@ -104,3 +104,37 @@ describe('difficulty curve (simulated players)', () => {
     }
   });
 });
+
+describe('clues', () => {
+  it('escalates from strategy to riddle to glow without naming coordinates', async () => {
+    const { makeClue } = await import('../src/clues');
+    const { campaignLevel } = await import('../src/levels');
+    const { LAYOUT_BY_ID } = await import('../src/layouts');
+    for (const n of [1, 5, 10]) {
+      const s = campaignLevel(n);
+      expect(s.clues).toBe(true);
+      const d = deal(LAYOUT_BY_ID[s.layout].positions, s, mulberry32(s.seed));
+      const board = new Board(d.tiles);
+      const view = { screenOf: (id: number) => ({ x: board.tiles[id].pos.x * 20, y: board.tiles[id].pos.y * 20 }) };
+      const c0 = makeClue(board, view, 0, mulberry32(1), { goldObjective: false });
+      const c1 = makeClue(board, view, 1, mulberry32(2), { goldObjective: false });
+      const c2 = makeClue(board, view, 2, mulberry32(3), { goldObjective: false });
+      expect(c0.text.length).toBeGreaterThan(30);
+      expect(c1.level).toBe(1);
+      expect(c2.glow?.length).toBe(2);
+      for (const c of [c0, c1, c2]) expect(c.text).not.toMatch(/\btile #?\d+\b|\(\d+, ?\d+\)/);
+    }
+    expect(campaignLevel(11).clues).toBe(false);
+  });
+});
+
+describe('physics', () => {
+  it('drop profile obeys gravity and comes to rest at zero', async () => {
+    const { dropProfile } = await import('../src/boardview');
+    const p = dropProfile(1, 0.16);
+    expect(p.at(0)).toBeCloseTo(1);
+    expect(p.impact).toBeCloseTo(Math.sqrt(2 / 377), 5);
+    expect(Math.abs(p.at(p.impact))).toBeLessThan(1e-6);
+    expect(p.at(p.dur + 1)).toBe(0);
+  });
+});

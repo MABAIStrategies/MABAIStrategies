@@ -190,6 +190,7 @@ export function storyLevel(ch: number, board: number): LevelSpec {
     copies: b.copies, objective: b.objective ?? 'clear', timeLimit: b.timeLimit ?? 0, parTime: Math.round(tiles * 3),
     mist: b.mist ?? 0, locks: b.locks ?? 0, gold: b.gold ?? 0, bombs: b.bombs ?? 0, bombMoves: b.bombMoves ?? 0,
     hints: b.hints ?? 3, shuffles: b.shuffles ?? 2, undos: b.undos ?? -1,
+    clues: ch === 0,
   };
 }
 

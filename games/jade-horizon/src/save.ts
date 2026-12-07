@@ -4,7 +4,7 @@ import type { TileData } from './engine';
 import type { LevelSpec } from './levels';
 
 export interface Settings {
-  volume: number; music: boolean; sfx: boolean; quality: 'high' | 'low';
+  volume: number; music: boolean; sfx: boolean; quality: 'auto' | 'high' | 'low'; graphicsV2: boolean;
   labels: boolean; dimBlocked: boolean; showMoves: boolean; reducedMotion: boolean;
   portraitTurn: boolean; touchAssist: boolean;
 }
@@ -71,7 +71,7 @@ export function defaultProfile(): Profile {
       playSeconds: 0, maxCombo: 0, mistRevealed: 0, goldCollected: 0, bombsDefused: 0, locksBroken: 0,
       layoutsPlayed: [], retries: {}, resumed: 0, zenClears: 0, masterClears: 0, failures: 0,
     },
-    settings: { volume: 0.7, music: true, sfx: true, quality: 'high', labels: true, dimBlocked: true, showMoves: true, reducedMotion: false, portraitTurn: true, touchAssist: true },
+    settings: { volume: 0.7, music: true, sfx: true, quality: 'auto', graphicsV2: true, labels: true, dimBlocked: true, showMoves: true, reducedMotion: false, portraitTurn: true, touchAssist: true },
     quick: { best: {} },
     lastBiome: 0,
     levelStats: {},
@@ -105,7 +105,12 @@ function merge<T>(base: T, saved: unknown): T {
 export function loadProfile(): Profile {
   const raw = read(PROFILE_KEY);
   if (!raw) return defaultProfile();
-  try { return merge(defaultProfile(), JSON.parse(raw)); }
+  try {
+    const p = merge(defaultProfile(), JSON.parse(raw));
+    // Saves from before device-adaptive graphics move to Auto once.
+    if (!p.settings.graphicsV2) { p.settings.quality = 'auto'; p.settings.graphicsV2 = true; }
+    return p;
+  }
   catch (e) { console.warn('Profile corrupted, starting fresh', e); return defaultProfile(); }
 }
 

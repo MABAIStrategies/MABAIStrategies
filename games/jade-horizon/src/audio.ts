@@ -1,5 +1,5 @@
 // Synthesized sound effects and generative pentatonic ambience (no audio files).
-type Sfx = 'select' | 'match' | 'blocked' | 'hint' | 'shuffle' | 'undo' | 'win' | 'fail' | 'achieve' | 'tick' | 'boom' | 'unlock' | 'reveal' | 'ui' | 'gold' | 'star';
+type Sfx = 'clack' | 'select' | 'match' | 'blocked' | 'hint' | 'shuffle' | 'undo' | 'win' | 'fail' | 'achieve' | 'tick' | 'boom' | 'unlock' | 'reveal' | 'ui' | 'gold' | 'star';
 
 const PENTA = [0, 2, 4, 7, 9];
 
@@ -81,7 +81,14 @@ export class Audio {
     const r = this.root + 12;
     const note = (i: number) => this.mtof(r + PENTA[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5));
     switch (s) {
-      case 'select': this.tone(1800, 0.05, 'square', 0.03, 0, undefined, 0); this.tone(900, 0.08, 'triangle', 0.12, 0, undefined, 0); break;
+      case 'clack': { // ceramic tile on felt or tile: bright click with a short body
+        const s = Math.max(0.1, Math.min(1, combo));
+        this.noise(0.035, 0.18 * s, 3400 + Math.random() * 900, 0, 4);
+        this.tone(2300 + Math.random() * 500, 0.045, 'triangle', 0.05 * s, 0, undefined, 0);
+        this.tone(420 + Math.random() * 80, 0.06, 'sine', 0.06 * s, 0, undefined, 0);
+        break;
+      }
+      case 'select': this.noise(0.03, 0.12, 3800, 0, 4); this.tone(900, 0.06, 'triangle', 0.08, 0, undefined, 0); break;
       case 'ui': this.tone(1200, 0.06, 'triangle', 0.08, 0, undefined, 0); break;
       case 'match': {
         const base = Math.min(combo - 1, 9);
