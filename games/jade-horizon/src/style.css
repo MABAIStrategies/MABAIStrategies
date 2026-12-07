@@ -21,7 +21,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d12; color: var(--ink); font-family: var(--body); -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; }
-#scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .hidden { display: none !important; }
 
 /* ---------- loader / veil ---------- */
@@ -150,7 +150,7 @@ h4.sec { max-width: 980px; margin: 22px auto 10px; color: var(--accent2); }
 .settings { display: grid; gap: 12px; margin-top: 14px; }
 .settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 700; }
 .settings label.tog { justify-content: flex-start; }
-.settings input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+.settings input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
 .settings input[type=range] { width: 50%; accent-color: var(--accent); }
 .settings select { background: #1a1c28; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px; max-width: 60%; }
 .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -290,6 +290,19 @@ h4.sec { max-width: 980px; margin: 22px auto 10px; color: var(--accent2); }
 .gi.bomb { background: #1c1c1c; color: #ff8a5a; border: 2px solid #ff5a2a; border-radius: 50%; width: 28px; height: 28px; }
 .gi.clock { background: rgba(255,255,255,.1); }
 
+/* clue */
+.clue-btn { pointer-events: auto; margin-top: 5px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid rgba(255,207,138,.35); background: rgba(255,170,80,.1); color: #ffdca8; border-radius: 99px; padding: 2px 10px 2px 4px; font: 800 .72rem var(--body); cursor: pointer; opacity: .78; transition: opacity .2s, background .2s; }
+.clue-btn:hover { opacity: 1; background: rgba(255,170,80,.2); }
+.clue-btn .lamp { font: 900 .8rem var(--cjk); width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #ffe9a8, #d9893a); color: #5a2a00; }
+#clue { position: fixed; z-index: 35; top: 92px; left: 16px; width: min(380px, calc(100vw - 32px)); animation: screenIn .35s; transition: opacity .4s; }
+#clue.out { opacity: 0; }
+.clue-card { position: relative; display: flex; gap: 10px; align-items: flex-start; background: var(--glass2); border: 1px solid rgba(255,207,138,.35); border-left: 3px solid #ffb347; border-radius: 14px; padding: 10px 30px 10px 10px; box-shadow: 0 12px 40px rgba(0,0,0,.45); backdrop-filter: blur(12px); }
+.clue-card p { margin: 3px 0 4px; font-size: .9rem; line-height: 1.45; }
+.clue-card small { color: var(--muted); font-size: .72rem; }
+.clue-card [data-close] { position: absolute; top: 6px; right: 8px; text-decoration: none; }
+.clue-head { font-family: var(--display); font-weight: 700; font-size: .82rem; color: #ffcf8a; display: flex; align-items: center; gap: 8px; }
+.clue-steps { display: inline-flex; gap: 3px; } .clue-steps i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.2); } .clue-steps i.on { background: #ffb347; }
+
 /* telemetry & blessing */
 .record { margin-top: 10px; font-size: .86rem; color: var(--accent2); }
 .blessing { display: flex; gap: 12px; align-items: center; margin-top: 14px; padding: 12px; border-radius: 14px; background: rgba(255,154,58,.12); border: 1px solid rgba(255,154,58,.45); cursor: pointer; text-align: left; }
@@ -324,6 +337,7 @@ h4.sec { max-width: 980px; margin: 22px auto 10px; color: var(--accent2); }
   .dlg { padding: 14px; gap: 10px; } .dlg .medal.lg { width: 56px; height: 56px; } .dlg .medal.lg span { font-size: 28px; }
   #coach { bottom: 84px; }
   .pause-grid { grid-template-columns: 1fr; }
+  #clue { top: calc(64px + env(safe-area-inset-top, 0px)); left: 8px; width: calc(100vw - 16px); }
   #toasts { top: calc(8px + env(safe-area-inset-top, 0px)); bottom: auto; right: 8px; left: 8px; align-items: stretch; }
   .toast { max-width: none; font-size: .84rem; padding: 8px 12px; }
 }

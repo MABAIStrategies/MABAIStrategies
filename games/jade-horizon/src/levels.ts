@@ -26,6 +26,7 @@ export interface LevelSpec {
   number?: number;     // campaign level number
   boss?: boolean;
   assisted?: boolean;  // Lantern's Blessing applied after repeated losses
+  clues?: boolean;     // the gentle Clue button (early levels and relaxed modes)
 }
 
 /** Extra help offered after three losses in a row on the same level. */
@@ -87,6 +88,8 @@ export function campaignLevel(n: number): LevelSpec {
     objective: 'clear', timeLimit: 0, parTime: 0,
     mist: 0, locks: 0, gold: 0, bombs: 0, bombMoves: 0,
     hints: [5, 4, 3, 3, 2, 2, 1, 1][w], shuffles: [3, 3, 2, 2, 2, 1, 1, 1][w], undos: -1,
+    // Clues for the first realm: every simulated player wins it, so it's where people learn.
+    clues: w === 0,
   };
   // Mechanics unlock realm by realm and stack up.
   if (w >= 1) spec.mist = Math.min(0.85, (0.15 + i * 0.03 + (w - 1) * 0.08) * r);
@@ -136,8 +139,8 @@ export function quickLevel(layout: string, tier: TierId, biome: number, seed: nu
     mist: 0, locks: 0, gold: 0, bombs: 0, bombMoves: 0, hints: 3, shuffles: 2, undos: -1,
   };
   switch (tier) {
-    case 'zen': return { ...base, copies: 2, hints: -1, shuffles: -1, undos: -1, parTime: tiles * 4 };
-    case 'easy': return { ...base, copies: 2, hints: 5, shuffles: 3 };
+    case 'zen': return { ...base, copies: 2, hints: -1, shuffles: -1, undos: -1, parTime: tiles * 4, clues: true };
+    case 'easy': return { ...base, copies: 2, hints: 5, shuffles: 3, clues: true };
     case 'normal': return base;
     case 'hard': return { ...base, mist: 0.4, hints: 1, shuffles: 1, undos: 5, locks: Math.floor(tiles / 30), parTime: Math.round(tiles * 2.6) };
     case 'master': return {
@@ -151,7 +154,7 @@ export function tutorialLevel(): LevelSpec {
   return {
     key: 'tutorial', mode: 'tutorial', name: 'The Tile-Keeper’s First Lesson', layout: 'petal', biome: 0, seed: 4242,
     copies: 2, objective: 'clear', timeLimit: 0, parTime: 120, mist: 0, locks: 0, gold: 0, bombs: 0, bombMoves: 0,
-    hints: -1, shuffles: -1, undos: -1,
+    hints: -1, shuffles: -1, undos: -1, clues: true,
   };
 }
 
