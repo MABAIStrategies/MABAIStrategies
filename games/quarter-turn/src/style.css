@@ -40,8 +40,9 @@ button.quiet:hover { background: var(--panel); }
 .title nav > button b { font-size: 19px; }
 .title nav > .main:first-child, .title nav > .row { grid-column: 1 / -1; }
 .title nav > .main:nth-child(1):not([data-a=resume]) { grid-column: 1 / -1; }
+.title nav > [data-a=resume] ~ [data-a=daily] { grid-column: 1 / -1; min-height: 56px; }
 .title .row { gap: 0; } .title .row .quiet { white-space: nowrap; padding: 6px 2px; flex: 1 1 auto; } .title .quiet svg { width: 18px; height: 18px; }
-.export { position: fixed; right: 10px; top: calc(8px + var(--top)); font-size: 14px !important; color: var(--soft); }
+.export { position: fixed; right: 10px; top: calc(8px + var(--top)); font-size: 14px !important; background: var(--panel) !important; }
 
 /* Campaign */
 .campaign .bar h2 { flex: 1; text-shadow: 0 1px 10px #000; }
