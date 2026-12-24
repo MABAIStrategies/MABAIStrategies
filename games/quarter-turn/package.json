@@ -1,0 +1,30 @@
+{
+  "name": "quarter-turn",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Quarter Turn: a word-guessing game played on a turning cube.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "words": "node scripts/words.mjs",
+    "tune": "vite-node scripts/tune.ts",
+    "balance": "vite-node scripts/balance.ts"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "^5.0.0",
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.170.0",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vite-node": "^2.1.9",
+    "vite-plugin-singlefile": "^2.0.3",
+    "vitest": "^2.1.8",
+    "wordlist-english": "^1.2.1"
+  }
+}
