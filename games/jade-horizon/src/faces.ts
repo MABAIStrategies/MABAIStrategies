@@ -182,36 +182,69 @@ export function paintBack(ctx: CanvasRenderingContext2D) {
   glyph(ctx, '?', FACE_W / 2, FACE_H / 2 + 6, 120, 'rgba(230,255,240,0.55)');
 }
 
-function makeCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function makeCanvas(scale = 1): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
-  c.width = FACE_W; c.height = FACE_H;
-  return [c, c.getContext('2d')!];
+  c.width = Math.round(FACE_W * scale); c.height = Math.round(FACE_H * scale);
+  const ctx = c.getContext('2d', { willReadFrequently: false })!;
+  ctx.scale(scale, scale);
+  return [c, ctx];
+}
+
+/**
+ * Height map for engraved glyphs: ivory stays high, ink is carved in, with a soft
+ * bevel so light rakes across the cut edges like on a real bone/acrylic tile.
+ */
+function engravingFrom(src: HTMLCanvasElement): HTMLCanvasElement {
+  const w = src.width, h = src.height;
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const sctx = src.getContext('2d')!;
+  const data = sctx.getImageData(0, 0, w, h).data;
+  const o = out.getContext('2d')!;
+  const img = o.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) {
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    const ink = 1 - Math.min(r, g, b) / 235;           // 0 on ivory, ~1 on dark ink
+    const v = Math.round(255 * (1 - Math.max(0, Math.min(1, ink * 1.25)) * 0.85));
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255;
+  }
+  o.putImageData(img, 0, 0);
+  // soften the cut so it reads as a bevel, not a cliff
+  const blur = document.createElement('canvas'); blur.width = w; blur.height = h;
+  const bctx = blur.getContext('2d')!;
+  bctx.filter = `blur(${Math.max(0.6, w / 400)}px)`;
+  bctx.drawImage(out, 0, 0);
+  return blur;
 }
 
 export class FaceAtlas {
   textures: THREE.CanvasTexture[] = [];
+  bumps: (THREE.CanvasTexture | null)[] = [];
   back!: THREE.CanvasTexture;
   private urls = new Map<number, string>();
-  constructor(public showLabels: boolean, private anisotropy: number) { this.build(); }
+  constructor(public showLabels: boolean, private anisotropy: number, public scale = 1, public engraving = false) { this.build(); }
 
   build() {
     this.textures.forEach(t => t.dispose());
-    this.textures = [];
+    this.bumps.forEach(t => t?.dispose());
+    this.textures = []; this.bumps = [];
     this.urls.clear();
     for (let f = 0; f < 42; f++) {
-      const [c, ctx] = makeCanvas();
+      const [c, ctx] = makeCanvas(this.scale);
       paintFace(ctx, f, this.showLabels);
-      this.textures.push(this.tex(c));
+      this.textures.push(this.tex(c, true));
+      this.bumps.push(this.engraving ? this.tex(engravingFrom(c), false) : null);
     }
-    const [c, ctx] = makeCanvas();
+    const [c, ctx] = makeCanvas(this.scale);
     paintBack(ctx);
-    this.back = this.tex(c);
+    this.back = this.tex(c, true);
   }
 
-  private tex(c: HTMLCanvasElement) {
+  private tex(c: HTMLCanvasElement, color: boolean) {
     const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
+    if (color) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = this.anisotropy;
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
     return t;
   }
 

@@ -58,8 +58,9 @@ export class App {
     this.profile = loadProfile();
     const s = this.profile.settings;
     this.stage = new Stage(canvas, s.quality);
-    this.atlas = new FaceAtlas(s.labels, this.stage.renderer.capabilities.getMaxAnisotropy());
+    this.atlas = this.makeAtlas();
     this.view = new BoardView(this.stage, this.atlas);
+    this.view.onImpact = strength => audio.play('clack', strength);
     this.view.dimBlocked = s.dimBlocked;
     this.view.portraitTurn = s.portraitTurn;
     this.view.safeInsets = () => this.hudInsets();
@@ -89,6 +90,7 @@ export class App {
       else if (k === 's') g.shuffle();
       else if (k === 'z' || (e.ctrlKey && k === 'z')) g.undo();
       else if (k === 'r') this.recenter();
+      else if (k === 'c') this.showClue();
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.game && !this.game.ended) {
@@ -942,7 +944,11 @@ export class App {
         <label class="tog"><input type="checkbox" ${s.reducedMotion ? 'checked' : ''} data-k="reducedMotion"> Reduced motion</label>
         <label class="tog"><input type="checkbox" ${s.touchAssist ? 'checked' : ''} data-k="touchAssist"> Touch assist: snap taps to the nearest free tile</label>
         <label class="tog"><input type="checkbox" ${s.portraitTurn ? 'checked' : ''} data-k="portraitTurn"> Turn wide boards to fit a portrait screen</label>
-        <label>Graphics <select data-k="quality"><option value="high" ${s.quality === 'high' ? 'selected' : ''}>High (shadows, bloom, color grading)</option><option value="low" ${s.quality === 'low' ? 'selected' : ''}>Performance</option></select></label>
+        <label>Graphics <select data-k="quality">
+          <option value="auto" ${s.quality === 'auto' ? 'selected' : ''}>Auto: best for this device</option>
+          <option value="high" ${s.quality === 'high' ? 'selected' : ''}>Maximum detail</option>
+          <option value="low" ${s.quality === 'low' ? 'selected' : ''}>Battery saver</option></select></label>
+        <p class="muted small">This device: ${this.stage.detectedTier} tier · rendering at ${this.stage.pixelRatio.toFixed(2)}× resolution${s.quality === 'auto' ? ', adjusted live to keep play smooth' : ''}.</p>
       </div>
       ${fromPause ? '' : `<h4 class="sec">Save data</h4><div class="row-btns">
         <button class="btn sm" data-a="export">Export save file</button>
@@ -980,12 +986,13 @@ export class App {
     if (k === 'volume') audio.setVolume(st.volume);
     if (k === 'music') audio.setMusic(st.music);
     if (k === 'sfx') audio.sfxOn = st.sfx;
-    if (k === 'quality') { this.stage.setQuality(st.quality); this.stage.setBiome(this.stage.biome.id, true); }
-    if (k === 'dimBlocked') { this.view.dimBlocked = st.dimBlocked; this.refreshBoard(); }
-    if (k === 'labels') {
-      this.atlas.showLabels = st.labels; this.atlas.build();
-      if (this.game) { const g = this.game; this.view.build(g.board.tiles, false); this.refreshBoard(); }
+    if (k === 'quality') {
+      this.stage.setQuality(st.quality);
+      this.stage.setBiome(this.stage.biome.id, true);
+      this.rebuildTiles();
     }
+    if (k === 'dimBlocked') { this.view.dimBlocked = st.dimBlocked; this.refreshBoard(); }
+    if (k === 'labels') this.rebuildTiles();
     if (k === 'showMoves') this.hud.classList.toggle('no-moves', !st.showMoves);
     if (k === 'touchAssist' && this.game) this.game.touchAssist = st.touchAssist;
     if (k === 'portraitTurn') {
@@ -996,6 +1003,15 @@ export class App {
         if (turn !== this.view.transposed) { this.view.transposed = turn; this.view.relayout(g.board.tiles).then(() => g.resetZoom()); }
       }
     }
+  }
+
+  /** New tile art at the current quality tier; the board in play is rebuilt in place. */
+  private rebuildTiles() {
+    const old = this.atlas;
+    this.atlas = this.makeAtlas();
+    this.view.setAtlas(this.atlas);
+    if (this.game) { const g = this.game; this.view.build(g.board.tiles, false); this.refreshBoard(); }
+    old.textures.forEach(t => t.dispose()); old.bumps.forEach(t => t?.dispose()); old.back.dispose();
   }
 
   private refreshBoard() {
@@ -1010,6 +1026,7 @@ export class App {
     this.hud.innerHTML = `
       <div class="hud-top">
         <div class="hud-l"><div class="lvl-name">${spec.mode === 'campaign' ? `<span>Lv ${spec.number}</span>` : ''}${esc(spec.name)}</div>
+          ${spec.clues ? `<button class="clue-btn" data-t="clue" title="A clue, not the answer (C)"><span class="lamp">燈</span>Clue</button>` : ''}
           <div class="chips"><span class="chip gold-chip" data-r="gold"></span><span class="chip bomb-chip" data-r="bomb"></span></div></div>
         <div class="hud-c"><div class="score" data-r="score">0</div><div class="combo"><i data-r="comboBar"></i><span data-r="combo"></span></div></div>
         <div class="hud-r"><div class="time" data-r="time">0:00</div><div class="sub"><span data-r="tiles"></span><span class="moves" data-r="moves"></span></div></div>
@@ -1028,6 +1045,7 @@ export class App {
       const g = this.game; if (!g) return;
       const t = b.dataset.t;
       if (t === 'hint') g.hint();
+      if (t === 'clue') this.showClue();
       if (t === 'shuffle') g.shuffle();
       if (t === 'undo') g.undo();
       if (t === 'center') { this.recenter(); audio.play('ui'); }
@@ -1035,7 +1053,31 @@ export class App {
     }));
   }
 
-  private hideHud() { this.hud.classList.add('hidden'); this.hud.innerHTML = ''; }
+  private hideHud() { this.hud.classList.add('hidden'); this.hud.innerHTML = ''; document.getElementById('clue')?.remove(); }
+
+  /** Grandmother Wen whispers a clue: strategy first, then a riddle, then a lantern's glow. */
+  private showClue() {
+    const g = this.game;
+    if (!g || !g.spec.clues) return;
+    const c = g.clue();
+    if (!c) return;
+    audio.play('hint');
+    let el = document.getElementById('clue');
+    if (!el) { el = document.createElement('div'); el.id = 'clue'; document.body.appendChild(el); }
+    const steps = [0, 1, 2].map(i => `<i class="${i <= c.level ? 'on' : ''}"></i>`).join('');
+    el.innerHTML = `<div class="clue-card">${this.medallion('文', '#c0392b', false, 'sm')}<div><div class="clue-head">Grandmother Wen <span class="clue-steps">${steps}</span></div><p>${esc(c.text)}</p>
+      <small>${c.level < 2 ? 'Ask again for a stronger clue.' : 'That is as much as I will say.'}</small></div><button class="link" data-close>✕</button></div>`;
+    el.classList.remove('out');
+    el.querySelector('[data-close]')!.addEventListener('click', () => el!.remove());
+    clearTimeout(this.clueTimer);
+    this.clueTimer = window.setTimeout(() => { el?.classList.add('out'); setTimeout(() => el?.remove(), 400); }, 11000);
+  }
+  private clueTimer = 0;
+
+  private makeAtlas(): FaceAtlas {
+    const c = this.stage.cfg;
+    return new FaceAtlas(this.profile.settings.labels, this.stage.renderer.capabilities.getMaxAnisotropy(), c.faceScale, c.engraving);
+  }
 
   private updateHud(s: HudState) {
     const r = this.hudRefs;

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Biome } from './biomes';
 import { mulberry32, Rng } from './rng';
+import type { TierConfig } from './device';
 
 export const DAIS_TOP = 1.0;
 export const DAIS_RADIUS = 12.5;
@@ -73,19 +74,21 @@ export class World {
   private height: (x: number, z: number) => number;
   private rng: Rng;
 
-  constructor(public biome: Biome, quality: 'high' | 'low', seed = 7) {
+  skyMesh!: THREE.Mesh;
+
+  constructor(public biome: Biome, private cfg: TierConfig, seed = 7) {
     this.rng = mulberry32(seed + biome.id * 101);
     const fbm = makeNoise(seed + biome.id * 31);
     this.height = this.makeHeight(fbm);
-    const lowQ = quality === 'low';
+    const lowQ = cfg.tier === 'low';
 
     // Lights
     const hemi = new THREE.HemisphereLight(biome.hemiSky, biome.hemiGround, biome.hemiIntensity);
     this.group.add(hemi);
     this.sun = new THREE.DirectionalLight(biome.sun, biome.sunIntensity);
     this.sun.position.set(...biome.sunDir);
-    this.sun.castShadow = !lowQ;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(cfg.shadowMap, cfg.shadowMap);
     const sc = this.sun.shadow.camera;
     sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18; sc.near = 1; sc.far = 140;
     this.sun.shadow.bias = -0.0006;
@@ -101,7 +104,7 @@ export class World {
     this.buildRocks();
     this.buildLandmark();
     this.buildClouds();
-    this.buildParticles(lowQ ? 0.5 : 1);
+    this.buildParticles(cfg.particles);
   }
 
   private makeHeight(fbm: (x: number, y: number, o?: number) => number) {
@@ -148,6 +151,7 @@ export class World {
         gl_FragColor = vec4(c, 1.0); }`,
     });
     const sky = new THREE.Mesh(geo, mat);
+    this.skyMesh = sky;
     sky.renderOrder = -10;
     this.group.add(sky);
     if (b.night) {
@@ -164,7 +168,7 @@ export class World {
 
   private buildTerrain(lowQ: boolean) {
     const b = this.biome;
-    const seg = lowQ ? 110 : 170;
+    const seg = lowQ ? Math.min(110, this.cfg.terrainSegments) : this.cfg.terrainSegments;
     const geo = new THREE.PlaneGeometry(340, 340, seg, seg);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;

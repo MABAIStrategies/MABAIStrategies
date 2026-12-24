@@ -1,6 +1,7 @@
 // One play session on one board: rules, scoring, mechanics, input, autosave.
 import * as THREE from 'three';
 import { Board, deal, reshuffle, bestMove, TileData } from './engine';
+import { makeClue, Clue } from './clues';
 import { LAYOUT_BY_ID } from './layouts';
 import type { LevelSpec } from './levels';
 import { mulberry32, Rng } from './rng';
@@ -91,6 +92,7 @@ export class Game {
     this.stage.setCinematic(false);
     this.stage.controls.enabled = false;
     await Promise.all([this.stage.flyTo(fr.pos, fr.target, animate ? 2.0 : 0.8), built]);
+    this.applyCameraLimits(fr);
     this.stage.controls.enabled = true;
     this.bindInput();
     this.running = true;
@@ -199,8 +201,36 @@ export class Game {
   resetZoom() {
     this.zoomed = false;
     const f = this.view.framing();
-    this.stage.flyTo(f.pos, f.target, 0.6);
+    this.stage.flyTo(f.pos, f.target, 0.6).then(() => this.applyCameraLimits(f));
   }
+
+  /** Orbit and pan stay near the framed view, so the board can't be lost. */
+  private applyCameraLimits(f: { pos: THREE.Vector3; target: THREE.Vector3 }) {
+    this.stage.boardOrbit(f.target, f.pos.distanceTo(f.target));
+    this.stage.panBounds = { x: this.view.extent.w / 2, z: this.view.extent.d / 2 + 1 };
+  }
+
+  // ---------------- clues ----------------
+  private clueLevel = 0;
+  private clueKey = '';
+  private clueCooldown = 0;
+
+  /** Escalating clue for the current position; resets whenever the board changes. */
+  clue(): Clue | null {
+    if (!this.running || this.paused || this.ended || !this.spec.clues) return null;
+    if (this.clueCooldown > 0) return null;
+    const key = `${this.board.matches}:${this.shufflesUsed}`;
+    if (key !== this.clueKey) { this.clueKey = key; this.clueLevel = 0; }
+    const c = makeClue(this.board, this.view, this.clueLevel, this.rng, { goldObjective: this.spec.objective === 'gold' });
+    if (c.glow) this.view.glowAround(c.glow);
+    this.clueLevel = Math.min(2, this.clueLevel + 1);
+    this.clueCooldown = 1.5;
+    this.cluesUsed++;
+    this.ev.event?.('clue', c);
+    return c;
+  }
+
+  cluesUsed = 0;
 
   click(id: number) {
     if (!this.running || this.paused || this.ended || this.inputLocked) return;
@@ -395,6 +425,7 @@ export class Game {
     if (!this.running || this.paused || this.ended) return;
     this.elapsed += dt;
     this.sinceMatch += dt;
+    if (this.clueCooldown > 0) this.clueCooldown -= dt;
     if (this.sinceMatch > COMBO_WINDOW && this.combo > 0) { this.combo = 0; }
     if (this.hintTimer > 0) { this.hintTimer -= dt; if (this.hintTimer <= 0) this.view.setHint([]); }
     if (this.spec.timeLimit && this.elapsed >= this.spec.timeLimit) {
